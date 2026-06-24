@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Боевой экран</title>
+<style>
+:root{
+  --bg:#0a0d14;--s1:#141828;--s2:#1e2336;--s3:#273050;
+  --text:#dde3f0;--muted:#5a6a8a;--accent:#818cf8;
+  --green:#4ade80;--red:#f87171;--yellow:#fbbf24;
+  --purple:#c084fc;--blue:#60a5fa;--orange:#fb923c;
+  --border:rgba(255,255,255,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;touch-action:none}
+
+/* ══ FULL-SCREEN GAME ══ */
+.game{position:fixed;inset:0;overflow:hidden}
+
+/* ══ MAP (background) ══ */
+.map-bg{position:absolute;inset:0;background:#070a10;overflow:hidden}
+.grid-lines{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:52px 52px;pointer-events:none}
+/* tokens */
+.tok{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;border:2px solid transparent;transition:left .12s,top .12s;user-select:none;width:48px;height:48px}
+.tok.pc{background:rgba(13,42,82,.9);color:var(--blue);border-color:#3a7ac0}
+.tok.en{background:rgba(61,13,13,.9);color:var(--red);border-color:#a03030}
+.tok.sel{box-shadow:0 0 0 3px var(--yellow),0 0 12px rgba(251,191,36,.4)}
+.tok-hp{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:40px;height:4px;background:rgba(0,0,0,.6);border-radius:99px;overflow:hidden}
+.tok-hpf{height:100%;border-radius:99px;transition:width .2s}
+.tok-name{position:absolute;bottom:-19px;left:50%;transform:translateX(-50%);font-size:9px;white-space:nowrap;color:rgba(255,255,255,.4);pointer-events:none}
+/* float damage */
+.fdmg{position:absolute;font-weight:900;pointer-events:none;z-index:30;animation:floatUp .9s ease-out forwards}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1)}60%{opacity:1}100%{opacity:0;transform:translateY(-56px) scale(1.3)}}
+
+/* ══ TOP HUD ══ */
+.top-hud{position:absolute;top:0;left:0;right:0;padding:10px 14px 8px;display:flex;align-items:center;gap:10px;background:linear-gradient(to bottom,rgba(7,10,20,.92) 60%,transparent);z-index:20;pointer-events:none}
+.top-hud *{pointer-events:auto}
+.char-circle{width:40px;height:40px;border-radius:50%;background:var(--s2);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--accent);flex-shrink:0}
+.char-info{flex:1;min-width:0}
+.char-name{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res-stack{display:flex;flex-direction:column;gap:3px;margin-top:2px}
+.res-row{display:flex;align-items:center;gap:5px}
+.res-label{font-size:9px;font-weight:700;min-width:18px}
+.res-bar{flex:1;height:6px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden;cursor:pointer;pointer-events:auto}
+.res-fill{height:100%;border-radius:99px;transition:width .25s}
+.res-val{font-size:9px;color:var(--muted);font-family:monospace;min-width:44px;text-align:right}
+.top-stats{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.round-pill{font-size:10px;padding:3px 9px;border-radius:99px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);color:var(--yellow);white-space:nowrap}
+.ac-pill{font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.25);color:var(--blue)}
+.end-pill{font-size:10px;padding:4px 11px;border-radius:99px;background:var(--accent);color:#0a0d14;font-weight:700;border:none;cursor:pointer;font-family:inherit;white-space:nowrap}
+.end-pill:active{filter:brightness(.85);transform:scale(.95)}
+
+/* ══ INITIATIVE STRIP ══ */
+.init-strip{position:absolute;top:70px;left:0;right:0;height:46px;display:flex;align-items:center;gap:6px;padding:0 12px;overflow-x:auto;background:linear-gradient(to bottom,rgba(7,10,20,.6),transparent);z-index:18;pointer-events:none}
+.init-strip::-webkit-scrollbar{display:none}
+.init-chip{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 7px;border-radius:8px;border:1px solid transparent;flex-shrink:0;cursor:pointer;transition:.1s;pointer-events:auto}
+.init-chip.pc{background:rgba(13,42,82,.75);border-color:rgba(58,122,192,.5)}
+.init-chip.en{background:rgba(61,13,13,.75);border-color:rgba(160,48,48,.5)}
+.init-chip.cur{border-color:var(--yellow);box-shadow:0 0 8px rgba(251,191,36,.35)}
+.init-chip-name{font-size:9px;white-space:nowrap}
+.init-chip-num{font-size:11px;font-weight:700;color:var(--yellow);line-height:1}
+.init-chip-hp{width:28px;height:3px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden}
+.init-chip-hpf{height:100%;border-radius:99px}
+
+/* ══ BOTTOM GRADIENT ══ */
+.bottom-grad{position:absolute;bottom:0;left:0;right:0;height:220px;background:linear-gradient(to top,rgba(7,10,20,.85) 40%,transparent);pointer-events:none;z-index:19}
+
+/* ══ D-PAD (bottom-left) ══ */
+.dpad-wrap{position:absolute;bottom:22px;left:18px;z-index:25;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px}
+.dp{background:rgba(30,35,54,.82);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:rgba(255,255,255,.55);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .08s,transform .08s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.dp:active{background:rgba(129,140,248,.35);border-color:var(--accent);color:var(--text);transform:scale(.9)}
+.dp.center{background:rgba(30,35,54,.5);border-radius:50%;font-size:9px;color:var(--muted)}
+.dp.empty{background:none;border:none;pointer-events:none}
+
+/* ══ ABILITY CLUSTER (bottom-right, Genshin-style) ══ */
+.abi-wrap{position:absolute;bottom:18px;right:16px;z-index:25;width:200px;height:180px}
+/* absolute positions within .abi-wrap */
+.abi{position:absolute;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;border:2px solid rgba(255,255,255,.15);transition:transform .08s,box-shadow .15s;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);overflow:hidden;flex-shrink:0}
+.abi:active{transform:scale(.88)}
+.abi.used{opacity:.38}
+.abi.used::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.45);border-radius:50%}
+.abi-icon{font-size:20px;line-height:1}
+.abi-lbl{font-size:8px;color:rgba(255,255,255,.6);margin-top:2px;white-space:nowrap;overflow:hidden;max-width:54px;text-overflow:ellipsis;text-align:center}
+.abi-cost{position:absolute;top:3px;right:3px;font-size:7px;font-weight:700;padding:1px 3px;border-radius:3px;background:rgba(0,0,0,.5)}
+/* cooldown sweep overlay */
+.abi-cd{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s}
+.abi.used .abi-cd{opacity:1}
+
+/* Main ATK — large, bottom-right corner */
+.abi-atk{width:72px;height:72px;right:0;bottom:0;background:radial-gradient(circle at 40% 35%,rgba(248,113,113,.25),rgba(61,13,13,.85));border-color:rgba(248,113,113,.45);box-shadow:0 0 14px rgba(248,113,113,.2)}
+.abi-atk .abi-icon{font-size:28px}
+/* Skill 1 — left of ATK */
+.abi-1{width:56px;height:56px;right:84px;bottom:10px;background:radial-gradient(circle at 40% 35%,rgba(129,140,248,.2),rgba(20,24,40,.85));border-color:rgba(129,140,248,.4)}
+/* Skill 2 — above-left */
+.abi-2{width:56px;height:56px;right:48px;bottom:86px;background:radial-gradient(circle at 40% 35%,rgba(192,132,252,.2),rgba(20,24,40,.85));border-color:rgba(192,132,252,.4)}
+/* Skill 3 — far left */
+.abi-3{width:48px;height:48px;right:148px;bottom:20px;background:radial-gradient(circle at 40% 35%,rgba(96,165,250,.15),rgba(20,24,40,.85));border-color:rgba(96,165,250,.35)}
+/* Skill 4 — small, above ATK */
+.abi-4{width:40px;height:40px;right:4px;bottom:80px;background:radial-gradient(circle at 40% 35%,rgba(74,222,128,.15),rgba(20,24,40,.85));border-color:rgba(74,222,128,.35)}
+
+/* ══ ROLL FLASH (center bottom) ══ */
+.roll-flash{position:absolute;bottom:170px;left:50%;transform:translateX(-50%);background:rgba(15,17,23,.9);border:1px solid var(--border);border-radius:12px;padding:8px 18px;text-align:center;z-index:28;pointer-events:none;opacity:0;transition:opacity .25s;backdrop-filter:blur(8px)}
+.roll-flash.show{opacity:1}
+.rf-num{font-size:38px;font-weight:900;line-height:1}
+.rf-sub{font-size:10px;color:var(--muted);font-family:monospace;margin-top:2px}
+
+/* ══ DICE ROLL MODAL ══ */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:flex-end;justify-content:center;z-index:50;padding-bottom:env(safe-area-inset-bottom)}
+.overlay.open{display:flex}
+.sheet{background:var(--s1);border-radius:20px 20px 0 0;padding:20px 20px 32px;width:100%;max-width:420px;border-top:1px solid rgba(255,255,255,.1)}
+.sheet-grip{width:40px;height:4px;background:rgba(255,255,255,.2);border-radius:99px;margin:0 auto 16px}
+.sheet-title{font-size:13px;font-weight:700;text-align:center;margin-bottom:4px}
+.dice-grid{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+.dq{font-size:13px;padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:var(--s2);color:var(--muted);cursor:pointer;font-family:inherit;min-width:52px;text-align:center}
+.dq:active{background:var(--s3);color:var(--text)}
+.sheet-close{width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;margin-top:8px}
+.sheet-close:active{background:var(--s2)}
+
+/* HP SHEET */
+.hp-row{display:flex;gap:8px;margin:10px 0}
+.hp-btn{flex:1;padding:10px;border-radius:10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;border:none;transition:.1s}
+.hp-btn:active{filter:brightness(.8);transform:scale(.95)}
+.hp-inp-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+.hp-inp{width:72px;text-align:center;background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:6px;color:var(--text);font:inherit;font-size:20px;font-weight:700;outline:none}
+
+/* ══ LOG SHEET ══ */
+.log-sheet{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;z-index:40}
+.log-sheet.open{display:flex;align-items:flex-end;justify-content:center}
+.log-inner{background:var(--s1);border-radius:20px 20px 0 0;width:100%;max-width:420px;height:60vh;display:flex;flex-direction:column;border-top:1px solid rgba(255,255,255,.1);padding-bottom:env(safe-area-inset-bottom)}
+.log-list{flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted)}
+.log-list::-webkit-scrollbar{width:2px}
+.log-list::-webkit-scrollbar-thumb{background:var(--border)}
+.log-entry{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05);line-height:1.4}
+.log-inp-row{display:flex;gap:6px;padding:8px 12px;border-top:1px solid rgba(255,255,255,.1)}
+.log-inp{flex:1;background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:6px 10px;color:var(--text);font:inherit;font-size:12px;outline:none}
+.log-send{background:var(--accent);border:none;border-radius:10px;padding:6px 12px;color:#0a0d14;font-weight:700;cursor:pointer;font-size:12px}
+
+/* ══ TOP ACTION BUTTONS ══ */
+.top-actions{position:absolute;top:10px;right:14px;display:flex;gap:6px;z-index:22;pointer-events:auto}
+.ta-btn{background:rgba(30,35,54,.75);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 8px;color:var(--muted);cursor:pointer;font-size:11px;backdrop-filter:blur(4px);transition:.1s}
+.ta-btn:active{background:var(--s3);color:var(--text)}
+</style>
+</head>
+<body>
+<div class="game">
+
+  <!-- ══════ MAP ══════ -->
+  <div class="map-bg" id="map">
+    <div class="grid-lines"></div>
+
+    <div class="tok pc sel" id="tok-arven" style="left:110px;top:200px" onclick="selTok('arven')">
+      АТ<div class="tok-hp"><div class="tok-hpf" id="arven-hpf" style="background:var(--green)"></div></div>
+      <div class="tok-name">Арвен</div>
+    </div>
+    <div class="tok pc" id="tok-dunkan" style="left:176px;top:262px" onclick="selTok('dunkan')">
+      ДН<div class="tok-hp"><div class="tok-hpf" style="width:90%;background:var(--green)"></div></div>
+      <div class="tok-name">Дункан</div>
+    </div>
+    <div class="tok pc" id="tok-mirra" style="left:80px;top:288px" onclick="selTok('mirra')">
+      МР<div class="tok-hp"><div class="tok-hpf" style="width:44%;background:var(--orange)"></div></div>
+      <div class="tok-name">Мирра</div>
+    </div>
+    <div class="tok en" id="tok-boss" style="left:300px;top:140px" onclick="selTok('boss')">
+      ЗС<div class="tok-hp"><div class="tok-hpf" id="boss-hpf" style="width:60%;background:var(--red)"></div></div>
+      <div class="tok-name">Зссилакс</div>
+    </div>
+    <div class="tok en" id="tok-sk1" style="left:358px;top:220px;width:38px;height:38px;font-size:10px" onclick="selTok('sk1')">
+      СК<div class="tok-hp"><div class="tok-hpf" style="width:100%;background:var(--red)"></div></div>
+      <div class="tok-name">Скелет</div>
+    </div>
+    <div class="tok en" id="tok-sk2" style="left:394px;top:162px;width:38px;height:38px;font-size:10px" onclick="selTok('sk2')">
+      СК<div class="tok-hp"><div class="tok-hpf" style="width:28%;background:var(--red)"></div></div>
+      <div class="tok-name">Скелет</div>
+    </div>
+  </div>
+
+  <!-- ══════ TOP HUD ══════ -->
+  <div class="top-hud">
+    <div class="char-circle" id="char-av">АТ</div>
+    <div class="char-info">
+      <div class="char-name" id="char-name">Арвен Тьеранар</div>
+      <div class="res-stack">
+        <div class="res-row">
+          <span class="res-label" style="color:var(--green)">ХП</span>
+          <div class="res-bar" onclick="openHpSheet('hp')"><div class="res-fill" id="hp-fill" style="background:var(--green)"></div></div>
+          <span class="res-val" id="hp-val"></span>
+        </div>
+        <div class="res-row">
+          <span class="res-label" style="color:var(--purple)">МН</span>
+          <div class="res-bar" onclick="openHpSheet('mp')"><div class="res-fill" id="mp-fill" style="background:var(--purple)"></div></div>
+          <span class="res-val" id="mp-val"></span>
+        </div>
+      </div>
+    </div>
+    <div class="top-stats">
+      <div class="round-pill" id="round-pill">Раунд 3</div>
+      <div class="ac-pill">КЗ 15</div>
+    </div>
+  </div>
+
+  <!-- ══════ TOP ACTIONS ══════ -->
+  <div class="top-actions">
+    <button class="ta-btn" onclick="openLog()">📜</button>
+    <button class="ta-btn" onclick="openRollSheet()">⚄</button>
+    <button class="ta-btn end-pill" onclick="endTurn()">Ход →</button>
+  </div>
+
+  <!-- ══════ INITIATIVE STRIP ══════ -->
+  <div class="init-strip" id="init-strip"></div>
+
+  <!-- bottom gradient -->
+  <div class="bottom-grad"></div>
+
+  <!-- ══════ D-PAD ══════ -->
+  <div class="dpad-wrap">
+    <div class="dp empty"></div>
+    <button class="dp" ontouchstart="startMove(0,-1)" ontouchend="stopMove()" onmousedown="startMove(0,-1)" onmouseup="stopMove()">↑</button>
+    <div class="dp empty"></div>
+    <button class="dp" ontouchstart="startMove(-1,0)" ontouchend="stopMove()" onmousedown="startMove(-1,0)" onmouseup="stopMove()">←</button>
+    <div class="dp center">·</div>
+    <button class="dp" ontouchstart="startMove(1,0)" ontouchend="stopMove()" onmousedown="startMove(1,0)" onmouseup="stopMove()">→</button>
+    <div class="dp empty"></div>
+    <button class="dp" ontouchstart="startMove(0,1)" ontouchend="stopMove()" onmousedown="startMove(0,1)" onmouseup="stopMove()">↓</button>
+    <div class="dp empty"></div>
+  </div>
+
+  <!-- ══════ ABILITY CLUSTER ══════ -->
+  <div class="abi-wrap" id="abi-wrap">
+    <!-- positioned absolutely inside abi-wrap; filled by JS -->
+  </div>
+
+  <!-- ══════ ROLL FLASH ══════ -->
+  <div class="roll-flash" id="roll-flash">
+    <div class="rf-num" id="rf-num">20</div>
+    <div class="rf-sub" id="rf-sub">d20</div>
+  </div>
+
+</div>
+
+<!-- ══════ ROLL SHEET ══════ -->
+<div class="overlay" id="roll-sheet" onclick="closeSheet('roll-sheet',event)">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-grip"></div>
+    <div class="sheet-title">Бросок кубов</div>
+    <div class="dice-grid">
+      <button class="dq" onclick="rollDice('1d4','d4')">d4</button>
+      <button class="dq" onclick="rollDice('1d6','d6')">d6</button>
+      <button class="dq" onclick="rollDice('1d8','d8')">d8</button>
+      <button class="dq" onclick="rollDice('1d10','d10')">d10</button>
+      <button class="dq" onclick="rollDice('1d12','d12')">d12</button>
+      <button class="dq" onclick="rollDice('1d20','d20')">d20</button>
+      <button class="dq" onclick="rollDice('2d6','2d6')">2d6</button>
+      <button class="dq" onclick="rollDice('2d8','2d8')">2d8</button>
+      <button class="dq" onclick="rollDice('4d6','4d6')">4d6</button>
+      <button class="dq" onclick="rollDice('8d6','8d6')">8d6</button>
+    </div>
+    <button class="sheet-close" onclick="closeSheet('roll-sheet')">Закрыть</button>
+  </div>
+</div>
+
+<!-- ══════ HP SHEET ══════ -->
+<div class="overlay" id="hp-sheet" onclick="closeSheet('hp-sheet',event)">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-grip"></div>
+    <div class="sheet-title" id="hp-sheet-title">Изменить ХП</div>
+    <div class="hp-row">
+      <button class="hp-btn" style="background:rgba(248,113,113,.2);color:var(--red)" onclick="applyDelta(-1)">− Урон</button>
+      <div class="hp-inp-wrap">
+        <input class="hp-inp" id="hp-inp" type="number" value="5" min="1">
+        <div style="font-size:9px;color:var(--muted)">очков</div>
+      </div>
+      <button class="hp-btn" style="background:rgba(74,222,128,.2);color:var(--green)" onclick="applyDelta(1)">+ Лечение</button>
+    </div>
+    <button class="sheet-close" onclick="closeSheet('hp-sheet')">Отмена</button>
+  </div>
+</div>
+
+<!-- ══════ LOG SHEET ══════ -->
+<div class="log-sheet" id="log-sheet" onclick="closeSheet('log-sheet',event)">
+  <div class="log-inner" onclick="event.stopPropagation()">
+    <div style="padding:12px 16px 6px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+      <div style="font-size:13px;font-weight:700">Лог боя</div>
+      <button onclick="closeSheet('log-sheet')" style="background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1">×</button>
+    </div>
+    <div class="log-list" id="log-list"></div>
+    <div class="log-inp-row">
+      <input class="log-inp" id="log-inp" placeholder="Сообщение…" onkeydown="if(event.key==='Enter')logSend()">
+      <button class="log-send" onclick="logSend()">→</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ══════════════════════════════════
+   STATE
+══════════════════════════════════ */
+const ch = {
+  name:'Арвен Тьеранар',
+  hp:{cur:38,max:52},
+  mp:{cur:18,max:24},
+  round:3,
+};
+
+const toks = {
+  arven:  {name:'Арвен',    hp:38, max:52,  type:'pc', x:110,y:200},
+  dunkan: {name:'Дункан',   hp:45, max:50,  type:'pc', x:176,y:262},
+  mirra:  {name:'Мирра',    hp:22, max:50,  type:'pc', x:80, y:288},
+  boss:   {name:'Зссилакс', hp:107,max:178, type:'en', x:300,y:140},
+  sk1:    {name:'Скелет',   hp:13, max:13,  type:'en', x:358,y:220},
+  sk2:    {name:'Скелет',   hp:4,  max:13,  type:'en', x:394,y:162},
+};
+let selectedTok = 'arven';
+
+const initOrder = [
+  {id:'arven', name:'Арвен',    init:22,type:'pc'},
+  {id:'dunkan',name:'Дункан',   init:18,type:'pc'},
+  {id:'boss',  name:'Зссилакс', init:15,type:'en'},
+  {id:'sk1',   name:'Скелет 1', init:10,type:'en'},
+  {id:'mirra', name:'Мирра',    init:8, type:'pc'},
+  {id:'sk2',   name:'Скелет 2', init:5, type:'en'},
+];
+let curTurn = 0;
+
+/* Ability slots: icon, label, roll, cost, color */
+let abilities = [
+  {icon:'⚔', label:'Атака',      cost:'Д', roll:'1d8+5',  color:'#f87171'},
+  {icon:'🔥',label:'Огн. шар',   cost:'Д', roll:'8d6',    color:'#fb923c'},
+  {icon:'💥',label:'Пепл. взрыв',cost:'Д', roll:'6d8',    color:'#c084fc'},
+  {icon:'🛡',label:'Щит',        cost:'Р', roll:'1d20+5', color:'#60a5fa'},
+  {icon:'🧪',label:'Зелье',      cost:'Б', roll:'2d4+2',  color:'#4ade80'},
+];
+const usedAbi = new Set();
+
+const COST_C = {Д:'var(--accent)',Б:'var(--yellow)',Р:'var(--blue)'};
+
+/* ══════════════════════════════════
+   BOOT
+══════════════════════════════════ */
+function boot(){
+  renderBars();
+  renderInitStrip();
+  buildAbiCluster();
+  loadFromConstructor();
+}
+
+/* ══════════════════════════════════
+   BARS
+══════════════════════════════════ */
+function pct(a,b){return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;}
+function renderBars(){
+  const {hp,mp}=ch;
+  set('hp-fill','width',pct(hp.cur,hp.max)+'%');
+  set('mp-fill','width',pct(mp.cur,mp.max)+'%');
+  document.getElementById('hp-val').textContent = hp.cur+'/'+hp.max;
+  document.getElementById('mp-val').textContent = mp.cur+'/'+mp.max;
+  const hpf=document.getElementById('arven-hpf');
+  if(hpf) hpf.style.width=pct(hp.cur,hp.max)+'%';
+}
+function set(id,prop,val){const e=document.getElementById(id);if(e) e.style[prop]=val;}
+
+/* ══════════════════════════════════
+   HP SHEET
+══════════════════════════════════ */
+let hpTarget='hp';
+function openHpSheet(t){
+  hpTarget=t;
+  document.getElementById('hp-sheet-title').textContent='Изменить '+(t==='hp'?'ХП':'Ману');
+  document.getElementById('hp-inp').value=5;
+  openSheet('hp-sheet');
+  setTimeout(()=>document.getElementById('hp-inp').focus(),100);
+}
+function applyDelta(sign){
+  const val=sign*Math.abs(parseInt(document.getElementById('hp-inp').value)||0);
+  const r=ch[hpTarget==='hp'?'hp':'mp'];
+  r.cur=Math.max(0,Math.min(r.max,r.cur+val));
+  renderBars();
+  if(val<0&&hpTarget==='hp') floatDmg(Math.abs(val),selectedTok,'var(--red)');
+  else if(val>0) floatDmg('+'+Math.abs(val),selectedTok,'var(--green)');
+  addLog((val<0?`💥 ${Math.abs(val)} урона`:`💚 +${val} лечения`)+' → Арвен');
+  closeSheet('hp-sheet');
+}
+
+/* ══════════════════════════════════
+   ABILITY CLUSTER (Genshin layout)
+══════════════════════════════════ */
+// Positions relative to abi-wrap (200x180px):
+// [0]=ATK large, [1]=skill-left, [2]=skill-above, [3]=skill-far-left, [4]=small-above-atk
+const ABI_POS=[
+  {r:0,   b:0,   w:72,h:72, cls:'abi-atk'},
+  {r:84,  b:10,  w:56,h:56, cls:'abi-1'},
+  {r:48,  b:86,  w:56,h:56, cls:'abi-2'},
+  {r:148, b:20,  w:48,h:48, cls:'abi-3'},
+  {r:4,   b:80,  w:40,h:40, cls:'abi-4'},
+];
+
+function buildAbiCluster(){
+  const wrap=document.getElementById('abi-wrap');
+  wrap.innerHTML='';
+  abilities.slice(0,5).forEach((a,i)=>{
+    const pos=ABI_POS[i]; if(!pos) return;
+    const btn=document.createElement('button');
+    btn.className=`abi ${pos.cls}${usedAbi.has(i)?' used':''}`;
+    btn.style.cssText=`right:${pos.r}px;bottom:${pos.b}px;width:${pos.w}px;height:${pos.h}px`;
+    if(a.color) btn.style.boxShadow=`0 0 14px ${a.color}33`;
+    btn.innerHTML=`
+      <div class="abi-cd"></div>
+      <span class="abi-cost" style="color:${COST_C[a.cost]||'var(--muted)'}">${a.cost}</span>
+      <div class="abi-icon">${a.icon}</div>
+      <div class="abi-lbl">${a.label}</div>`;
+    btn.addEventListener('pointerdown',()=>abiClick(i));
+    wrap.appendChild(btn);
+  });
+}
+
+function abiClick(i){
+  const a=abilities[i]; if(!a) return;
+  rollDice(a.roll,a.icon+' '+a.label);
+  usedAbi.add(i);
+  buildAbiCluster();
+  addLog(`${a.icon} ${a.label} (${a.roll})`);
+}
+
+/* ══════════════════════════════════
+   DICE
+══════════════════════════════════ */
+let rollHideTimer=null;
+function rollDice(expr,label=''){
+  const m=expr.match(/^(\d+)d(\d+)([+-]\d+)?/i); if(!m) return;
+  const n=+m[1],d=+m[2],b=+(m[3]||0);
+  const rolls=Array.from({length:n},()=>1+Math.floor(Math.random()*d));
+  const total=rolls.reduce((a,x)=>a+x,0)+b;
+  const bStr=b>0?`+${b}`:b<0?`${b}`:'';
+  const rel=(total-n)/(d*n-n+.001);
+  const col=rel>.75?'var(--green)':rel<.25?'var(--red)':'var(--text)';
+  // show flash
+  const fl=document.getElementById('roll-flash');
+  document.getElementById('rf-num').textContent=total;
+  document.getElementById('rf-num').style.color=col;
+  document.getElementById('rf-sub').textContent=`${n}d${d}[${rolls.join(',')}]${bStr}`;
+  fl.classList.add('show');
+  if(rollHideTimer) clearTimeout(rollHideTimer);
+  rollHideTimer=setTimeout(()=>fl.classList.remove('show'),2800);
+  addLog(`🎲 ${label||expr}: ${total} [${rolls.join(',')}]${bStr}`);
+  closeSheet('roll-sheet');
+}
+
+/* ══════════════════════════════════
+   MOVEMENT (hold d-pad)
+══════════════════════════════════ */
+const STEP=52;
+let moveInterval=null;
+function startMove(dx,dy){
+  doMove(dx,dy);
+  moveInterval=setInterval(()=>doMove(dx,dy),180);
+}
+function stopMove(){clearInterval(moveInterval);moveInterval=null;}
+function doMove(dx,dy){
+  const tok=toks[selectedTok]; if(!tok) return;
+  tok.x=Math.max(0,tok.x+dx*STEP);
+  tok.y=Math.max(0,tok.y+dy*STEP);
+  const el=document.getElementById('tok-'+selectedTok);
+  if(el){el.style.left=tok.x+'px';el.style.top=tok.y+'px';}
+}
+
+/* ══════════════════════════════════
+   TOKEN
+══════════════════════════════════ */
+function selTok(id){
+  selectedTok=id;
+  document.querySelectorAll('.tok').forEach(t=>t.classList.remove('sel'));
+  const el=document.getElementById('tok-'+id);
+  if(el) el.classList.add('sel');
+}
+
+function floatDmg(n,tokId,color){
+  const tok=document.getElementById('tok-'+tokId); if(!tok) return;
+  const d=document.createElement('div');
+  d.className='fdmg';
+  d.textContent=typeof n==='number'?'-'+n:n;
+  d.style.color=color||'var(--red)';
+  d.style.fontSize=(typeof n==='string'&&n.startsWith('+'))?'16px':'20px';
+  d.style.left=(tok.offsetLeft+8)+'px';
+  d.style.top=(tok.offsetTop-8)+'px';
+  document.getElementById('map').appendChild(d);
+  setTimeout(()=>d.remove(),950);
+}
+
+/* ══════════════════════════════════
+   INITIATIVE
+══════════════════════════════════ */
+function renderInitStrip(){
+  const el=document.getElementById('init-strip'); if(!el) return;
+  el.innerHTML=initOrder.map((t,i)=>{
+    const tok=toks[t.id];
+    const hp=tok?pct(tok.hp,tok.max):100;
+    const hpCol=hp>50?'var(--green)':hp>25?'var(--orange)':'var(--red)';
+    return `<div class="init-chip ${t.type}${i===curTurn?' cur':''}" onclick="selTok('${t.id}')">
+      <div class="init-chip-num">${t.init}</div>
+      <div class="init-chip-name">${t.name}</div>
+      <div class="init-chip-hp"><div class="init-chip-hpf" style="width:${hp}%;background:${hpCol}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function endTurn(){
+  curTurn=(curTurn+1)%initOrder.length;
+  if(curTurn===0) ch.round++;
+  usedAbi.clear();
+  buildAbiCluster();
+  renderInitStrip();
+  const t=initOrder[curTurn];
+  selTok(t.id);
+  document.getElementById('round-pill').textContent='Раунд '+ch.round;
+  addLog(`▶ Ход ${t.name} · Раунд ${ch.round}`);
+}
+
+/* ══════════════════════════════════
+   SHEETS
+══════════════════════════════════ */
+function openSheet(id){document.getElementById(id).classList.add('open');}
+function closeSheet(id,e){
+  if(e&&e.target!==document.getElementById(id)) return;
+  document.getElementById(id).classList.remove('open');
+}
+function openRollSheet(){openSheet('roll-sheet');}
+function openLog(){openSheet('log-sheet');setTimeout(()=>{const l=document.getElementById('log-list');l.scrollTop=l.scrollHeight;},50);}
+
+/* ══════════════════════════════════
+   LOG
+══════════════════════════════════ */
+function addLog(msg){
+  const el=document.getElementById('log-list');
+  const d=document.createElement('div');d.className='log-entry';d.textContent=msg;
+  el.appendChild(d);el.scrollTop=el.scrollHeight;
+}
+function logSend(){
+  const inp=document.getElementById('log-inp');
+  if(inp.value.trim()){addLog('💬 '+inp.value.trim());inp.value='';}
+}
+
+/* ══════════════════════════════════
+   LOAD FROM CONSTRUCTOR
+══════════════════════════════════ */
+function loadFromConstructor(){
+  try{
+    const raw=localStorage.getItem('system-constructor-v1');
+    if(!raw) return;
+    const data=JSON.parse(raw);
+    const chars=data.characters||[];
+    const char=chars.find(c=>c.type==='pc')||chars[0];
+    if(!char) return;
+    const blocks=char.blocks||[];
+    // имя
+    const tb=blocks.find(b=>b.type==='text');
+    if(tb){
+      const nr=tb.rows&&tb.rows.find(r=>/имя/i.test(r.key));
+      if(nr&&nr.val){
+        ch.name=nr.val;
+        document.getElementById('char-name').textContent=nr.val;
+        document.getElementById('char-av').textContent=nr.val.slice(0,2).toUpperCase();
+      }
+    }
+    // ресурсы
+    const hp=blocks.find(b=>b.type==='resource'&&/хп|hp|жизн/i.test(b.name||''));
+    const mp=blocks.find(b=>b.type==='resource'&&/мана|мп|mp|ман/i.test(b.name||''));
+    if(hp){ch.hp.cur=hp.cur||0;ch.hp.max=hp.max||0;}
+    if(mp){ch.mp.cur=mp.cur||0;ch.mp.max=mp.max||0;}
+    // абилки из check + ability блоков
+    const newAbi=[];
+    blocks.forEach(b=>{
+      if(newAbi.length>=5) return;
+      if(b.type==='check')
+        newAbi.push({icon:'⚄',label:b.name||'Проверка',cost:'Д',roll:`1d${b.die||20}`,color:null});
+      if(b.type==='ability'&&b.name)
+        newAbi.push({icon:'✦',label:b.name,cost:b.tag==='Реакция'?'Р':b.tag==='Бонусное'?'Б':'Д',roll:'1d20',color:'#818cf8'});
+    });
+    if(newAbi.length) abilities=newAbi;
+    renderBars();
+    buildAbiCluster();
+    addLog(`✓ Загружен чарник: ${char.name||'персонаж'}`);
+  }catch(e){}
+}
+
+/* ══════════════════════════════════
+   KEYBOARD (desktop)
+══════════════════════════════════ */
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const dirs={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+  if(dirs[e.key]){e.preventDefault();doMove(...dirs[e.key]);}
+  if(e.key===' '){e.preventDefault();rollDice('1d20','d20');}
+  if(e.key==='Tab'){e.preventDefault();endTurn();}
+  if(e.key==='Escape'){['roll-sheet','hp-sheet','log-sheet'].forEach(id=>document.getElementById(id).classList.remove('open'));}
+  if(e.key==='1') abiClick(0);
+  if(e.key==='2') abiClick(1);
+  if(e.key==='3') abiClick(2);
+  if(e.key==='4') abiClick(3);
+  if(e.key==='5') abiClick(4);
+});
+
+boot();
+</script>
+</body>
+</html>
